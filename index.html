@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thí nghiệm ảo: Đo nhiệt dung riêng của nước - Vật lý 12</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #e74c3c;
+            --success-color: #27ae60;
+            --bg-color: #f4f7f6;
+            --white: #ffffff;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); margin: 0; padding: 20px; color: var(--primary-color); }
+
+        .container { display: flex; flex-direction: column; max-width: 1400px; margin: 0 auto; gap: 20px; }
+        header { text-align: center; background: var(--primary-color); color: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        header h1 { margin: 0; text-transform: uppercase; letter-spacing: 1px; }
+
+        .main-layout { display: grid; grid-template-columns: 300px 1fr 350px; gap: 20px; align-items: start; }
+
+        /* Vùng trái: Hướng dẫn */
+        .panel { background: var(--white); padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); height: 100%; overflow-y: auto; max-height: 800px; }
+        h3 { border-bottom: 2px solid var(--secondary-color); padding-bottom: 5px; margin-top: 0; color: var(--secondary-color); }
+        .instruction-step { font-size: 0.9em; margin-bottom: 10px; line-height: 1.4; }
+
+        /* Vùng giữa: Mô phỏng */
+        .simulation-area { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; background: radial-gradient(circle, #ffffff 0%, #e0e0e0 100%); border: 2px solid #ccc; min-height: 500px; }
+        .calorimeter { position: relative; width: 200px; height: 250px; border: 4px solid #7f8c8d; border-radius: 0 0 20px 20px; background: #bdc3c7; margin-top: 50px; overflow: hidden; }
+        .water { position: absolute; bottom: 0; width: 100%; height: 60%; background: rgba(52, 152, 219, 0.6); transition: background 2s; display: flex; align-items: center; justify-content: center; }
+        .water.heating { background: rgba(231, 76, 60, 0.6); }
+        .heater-coil { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); width: 60px; height: 40px; border: 5px double #333; border-radius: 5px; }
+        .thermometer { position: absolute; top: -30px; left: 40px; width: 10px; height: 200px; background: #eee; border: 1px solid #999; border-radius: 5px; }
+        .thermometer-mercury { position: absolute; bottom: 0; width: 100%; background: red; height: 40%; transition: height 0.5s; }
+        .stirrer { position: absolute; top: -20px; right: 50px; width: 6px; height: 180px; background: #555; transform-origin: top center; }
+        .stirrer.active { animation: stir 0.5s infinite alternate; }
+        @keyframes stir { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+
+        .display-digital { background: #222; color: #0f0; padding: 10px; font-family: 'Courier New', Courier, monospace; border-radius: 5px; margin-top: 20px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; width: 100%; }
+        button { padding: 12px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; transition: 0.3s; color: white; }
+        .btn-start { background: var(--secondary-color); }
+        .btn-power { background: #f39c12; }
+        .btn-stir { background: #9b59b6; }
+        .btn-record { background: var(--success-color); }
+        .btn-reset { background: var(--accent-color); }
+        .btn-calc { background: var(--primary-color); grid-column: span 2; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        button:hover:not(:disabled) { opacity: 0.8; transform: translateY(-2px); }
+
+        /* Vùng phải: Bảng số liệu */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 10px; }
+        .data-table th, .data-table td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        .data-table th { background: #eee; }
+        
+        .calculation-box { margin-top: 15px; padding: 15px; background: #e8f6f3; border-radius: 8px; border-left: 5px solid var(--success-color); display: none; }
+        
+        .mass-input { margin-bottom: 15px; font-weight: bold; }
+        .mass-input input { width: 80px; padding: 5px; border-radius: 4px; border: 1px solid #ccc; }
+
+        .warning { color: var(--accent-color); font-weight: bold; font-size: 0.8em; margin-top: 5px; display: none; }
+
+        @media (max-width: 1000px) {
+            .main-layout { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Thí nghiệm ảo: Đo nhiệt dung riêng của nước</h1>
+        <p>Môn Vật lý 12 - Sách giáo khoa Kết nối tri thức / Cánh diều / Chân trời sáng tạo</p>
+    </header>
+
+    <div class="main-layout">
+        <!-- Vùng trái -->
+        <aside class="panel">
+            <h3>Mục đích</h3>
+            <p class="instruction-step">Xác định giá trị nhiệt dung riêng (c) của nước bằng phương pháp thực nghiệm đun điện năng.</p>
+            
+            <h3>Dụng cụ</h3>
+            <ul style="padding-left: 20px; font-size: 0.9em;">
+                <li>Bình nhiệt lượng kế (vỏ xốp)</li>
+                <li>Dây điện trở đun (nối nguồn DC)</li>
+                <li>Oát kế (đo P và τ)</li>
+                <li>Nhiệt kế điện tử (độ chia 0.1°C)</li>
+                <li>Cân điện tử</li>
+                <li>Nước cất, que khuấy</li>
+            </ul>
+
+            <h3>Các bước tiến hành</h3>
+            <div class="instruction-step">1. Chọn khối lượng nước (m) và đổ vào bình.</div>
+            <div class="instruction-step">2. Nhấn "Bắt đầu" để chuẩn bị thiết bị.</div>
+            <div class="instruction-step">3. Bật nguồn điện, bắt đầu khuấy nước liên tục.</div>
+            <div class="instruction-step">4. Sau mỗi 60s, nhấn "Ghi số liệu" để lưu bảng.</div>
+            <div class="instruction-step">5. Khi đủ 5-7 lần đo, nhấn "Tính kết quả".</div>
+
+            <h3>Câu hỏi gợi ý</h3>
+            <p style="font-style: italic; font-size: 0.85em; color: #555;">
+                - Nhiệt lượng nước thu được tính từ công thức nào?<br>
+                - Tại sao cần khuấy đều trong khi đun?<br>
+                - Sai số chủ yếu đến từ đâu?
+            </p>
+        </aside>
+
+        <!-- Vùng giữa -->
+        <main class="panel simulation-area">
+            <div class="mass-input">
+                Khối lượng nước m: <input type="number" id="massInput" value="0.200" step="0.010" min="0.1" max="0.5"> (kg)
+            </div>
+
+            <div class="calorimeter">
+                <div class="thermometer">
+                    <div class="thermometer-mercury" id="thermometerMercury"></div>
+                </div>
+                <div class="stirrer" id="stirrer"></div>
+                <div class="water" id="waterArea">
+                    <div class="heater-coil"></div>
+                </div>
+            </div>
+
+            <div id="stirWarning" class="warning">⚠️ Cảnh báo: Cần khuấy để nhiệt độ nóng đều!</div>
+
+            <div class="display-digital">
+                <div>P: <span id="pDisplay">0.0</span> W</div>
+                <div>Thời gian τ: <span id="timeDisplay">0</span> s</div>
+                <div>Nhiệt độ hiện tại t₂: <span id="tempDisplay">25.0</span> °C</div>
+                <div>Nhiệt độ ban đầu t₁: <span id="tempInitDisplay">25.0</span> °C</div>
+            </div>
+
+            <div class="controls">
+                <button id="btnStart" class="btn-start" onclick="initExp()">Bắt đầu</button>
+                <button id="btnPower" class="btn-power" onclick="togglePower()" disabled>Bật nguồn</button>
+                <button id="btnStir" class="btn-stir" onmousedown="startStirring()" onmouseup="stopStirring()" onmouseleave="stopStirring()" disabled>Khuấy nước</button>
+                <button id="btnRecord" class="btn-record" onclick="recordData()" disabled>Ghi số liệu</button>
+                <button id="btnCalc" class="btn-calc" onclick="calculateResult()" disabled>Tính kết quả & Kết luận</button>
+                <button class="btn-reset" onclick="resetExp()">Làm lại</button>
+            </div>
+        </main>
+
+        <!-- Vùng phải -->
+        <aside class="panel">
+            <h3>Bảng số liệu</h3>
+            <table class="data-table" id="dataTable">
+                <thead>
+                    <tr>
+                        <th>STT</th>
+                        <th>τ (s)</th>
+                        <th>t (°C)</th>
+                        <th>P (W)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Dữ liệu sẽ xuất hiện ở đây -->
+                </tbody>
+            </table>
+
+            <div id="calcBox" class="calculation-box">
+                <h3>Kết quả tính</h3>
+                <div id="calcSteps" style="font-size: 0.9em; line-height: 1.6;"></div>
+                <hr>
+                <div id="conclusion" style="font-weight: bold;"></div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<script>
+    // Các biến trạng thái
+    let state = {
+        isStarted: false,
+        isPowerOn: false,
+        isStirring: false,
+        time: 0,
+        temp: 25.0,
+        tempInit: 25.0,
+        mass: 0.200,
+        power: 0,
+        dataLog: [],
+        timerInterval: null
+    };
+
+    const C_REAL_WATER = 4180; // Giá trị chuẩn
+    const HEAT_LOSS_FACTOR = 0.95; // Hiệu suất đun (giả định 95%)
+
+    function initExp() {
+        state.mass = parseFloat(document.getElementById('massInput').value);
+        if (state.mass < 0.1 || state.mass > 0.5) {
+            alert("Vui lòng chọn khối lượng nước từ 0.1kg đến 0.5kg");
+            return;
+        }
+        state.isStarted = true;
+        document.getElementById('btnPower').disabled = false;
+        document.getElementById('btnStir').disabled = false;
+        document.getElementById('btnStart').disabled = true;
+        document.getElementById('massInput').disabled = true;
+        
+        // Ghi số liệu ban đầu
+        state.tempInit = 25.0 + (Math.random() * 2 - 1); // Nhiệt độ phòng ngẫu nhiên tí
+        state.temp = state.tempInit;
+        updateUI();
+        recordData();
+    }
+
+    function togglePower() {
+        state.isPowerOn = !state.isPowerOn;
+        const btn = document.getElementById('btnPower');
+        if (state.isPowerOn) {
+            btn.innerText = "Tắt nguồn";
+            btn.style.background = "#c0392b";
+            document.getElementById('waterArea').classList.add('heating');
+            document.getElementById('btnRecord').disabled = false;
+            startSimulation();
+        } else {
+            btn.innerText = "Bật nguồn";
+            btn.style.background = "#f39c12";
+            document.getElementById('waterArea').classList.remove('heating');
+            clearInterval(state.timerInterval);
+        }
+    }
+
+    function startSimulation() {
+        state.timerInterval = setInterval(() => {
+            state.time += 1;
+            
+            // Công suất dao động nhẹ quanh 15.5W
+            state.power = 15.0 + Math.random() * 1.0;
+
+            // Tính toán tăng nhiệt độ vật lý thực tế: dT = (P * dt) / (m * c)
+            // Có thêm sai số do khuấy
+            let stirEffect = state.isStirring ? 1.0 : 0.4; // Không khuấy thì nhiệt truyền tới cảm biến chậm hơn
+            let deltaT = (state.power * 1 * HEAT_LOSS_FACTOR) / (state.mass * C_REAL_WATER);
+            
+            state.temp += deltaT * stirEffect;
+
+            // Hiển thị cảnh báo khuấy
+            document.getElementById('stirWarning').style.display = state.isStirring ? 'none' : 'block';
+
+            updateUI();
+            
+            // Tự động cho phép tính kết quả sau khi có dữ liệu và thời gian > 60s
+            if (state.dataLog.length >= 3) {
+                document.getElementById('btnCalc').disabled = false;
+            }
+        }, 1000);
+    }
+
+    function startStirring() {
+        state.isStirring = true;
+        document.getElementById('stirrer').classList.add('active');
+    }
+
+    function stopStirring() {
+        state.isStirring = false;
+        document.getElementById('stirrer').classList.remove('active');
+    }
+
+    function updateUI() {
+        document.getElementById('timeDisplay').innerText = state.time;
+        document.getElementById('tempDisplay').innerText = state.temp.toFixed(2);
+        document.getElementById('tempInitDisplay').innerText = state.tempInit.toFixed(2);
+        document.getElementById('pDisplay').innerText = state.power.toFixed(1);
+
+        // Cập nhật nhiệt kế (giới hạn trực quan)
+        let visualTemp = Math.min(60, state.temp);
+        document.getElementById('thermometerMercury').style.height = (visualTemp * 1.5) + 'px';
+    }
+
+    function recordData() {
+        let entry = {
+            stt: state.dataLog.length + 1,
+            time: state.time,
+            temp: state.temp.toFixed(2),
+            power: state.power.toFixed(1)
+        };
+        state.dataLog.push(entry);
+
+        const tbody = document.querySelector('#dataTable tbody');
+        const row = `<tr>
+            <td>${entry.stt}</td>
+            <td>${entry.time}</td>
+            <td>${entry.temp}</td>
+            <td>${entry.power}</td>
+        </tr>`;
+        tbody.innerHTML += row;
+    }
+
+    function calculateResult() {
+        if (state.dataLog.length < 2) return;
+
+        let lastData = state.dataLog[state.dataLog.length - 1];
+        let firstData = state.dataLog[0];
+
+        let deltaT = parseFloat(lastData.temp) - parseFloat(firstData.temp);
+        let tau = lastData.time - firstData.time;
+        
+        // Tính công suất trung bình
+        let sumP = 0;
+        for(let i=1; i<state.dataLog.length; i++) {
+            sumP += parseFloat(state.dataLog[i].power);
+        }
+        let pAvg = sumP / (state.dataLog.length - 1);
+
+        let Q = pAvg * tau;
+        let cResult = Q / (state.mass * deltaT);
+
+        document.getElementById('calcBox').style.display = 'block';
+        
+        let stepsHTML = `
+            1. Khối lượng nước: m = ${state.mass} kg<br>
+            2. Công suất TB: P = ${pAvg.toFixed(2)} W<br>
+            3. Thời gian đun: τ = ${tau} s<br>
+            4. Độ tăng nhiệt độ: Δt = ${lastData.temp} - ${firstData.temp} = ${deltaT.toFixed(2)} °C<br>
+            5. Nhiệt lượng thu vào: Q = P.τ = ${Q.toFixed(1)} J<br>
+            6. Công thức: c = Q / (m.Δt)
+        `;
+        document.getElementById('calcSteps').innerHTML = stepsHTML;
+
+        let saiSo = Math.abs(cResult - C_REAL_WATER) / C_REAL_WATER * 100;
+        let conclusionHTML = `
+            Giá trị thực nghiệm: c ≈ ${cResult.toFixed(0)} J/kg.K<br>
+            <span style="color: ${saiSo < 10 ? 'green' : 'orange'}">
+                Sai số so với giá trị chuẩn (4200 J/kg.K): ${saiSo.toFixed(1)}%
+            </span><br>
+            <small>* Nhận xét: ${saiSo < 15 ? 'Kết quả khá chính xác. Sai số do hiệu suất nhiệt lượng kế và thao tác khuấy.' : 'Sai số hơi lớn, hãy đảm bảo khuấy đều và đun đủ lâu.'}</small>
+        `;
+        document.getElementById('conclusion').innerHTML = conclusionHTML;
+    }
+
+    function resetExp() {
+        location.reload();
+    }
+</script>
+
+</body>
+</html>
